@@ -303,7 +303,9 @@
 
 <!-- Firebase Compat SDK (Seedha Computer aur Web par chalta hai) -->
 <script>
-    // Links ko bina kate load karne ka automatic tarika
+    var currentUser = JSON.parse(localStorage.getItem('watschett_final_user')) || null;
+    var db = null;
+
     function loadScript(url, callback) {
         var s = document.createElement('script');
         s.src = url;
@@ -323,16 +325,15 @@
                 appId: "1:397562221452:web:97b6654e648067fa2fbca9"
             };
             firebase.initializeApp(firebaseConfig);
-            window.db = firebase.firestore();
+            db = firebase.firestore();
             if (currentUser) startAppSession();
         });
     });
 
-    // ZegoCloud Video Call automatic load
     loadScript("https://" + "unpkg" + ".com/@zegocloud/zego-uikit-prebuilt/zego-uikit-prebuilt.js", function(){});
+
 </script>
 <script>
-    var currentUser = JSON.parse(localStorage.getItem('watschett_final_user')) || null;
     var cloudUsers = [];
     var currentTab = 'chats';
     var currentFilter = 'all';
