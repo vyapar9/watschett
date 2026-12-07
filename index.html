@@ -301,36 +301,33 @@
 </div>
 
 
- <script type="module">
-    import { initializeApp } from "https://gstatic.com";
-    import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, addDoc, query, orderBy, deleteDoc } from "https://gstatic.com";
+<!-- Firebase Compat SDK (Seedha Computer aur Web par chalta hai) -->
+<script src="https://gstatic.com"></script>
+<script src="https://gstatic.com"></script>
 
-    // Aapki Asli Firebase Config
+<script>
     const firebaseConfig = {
         apiKey: "AIzaSyBlN-gXzEWrtzFo2r14G9WpV-Ooccd_c9w",
         authDomain: "https://firebaseapp.com",
         projectId: "watschett",
-
         storageBucket: "watschett.firebasestorage.app",
         messagingSenderId: "397562221452",
         appId: "1:397562221452:web:97b6654e648067fa2fbca9"
     };
 
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
 
-    // Global State
-    window.currentUser = JSON.parse(localStorage.getItem('watschett_final_user')) || null;
-    window.cloudUsers = [];
-    window.currentTab = 'chats';
-    window.currentFilter = 'all';
-    window.activeChat = null;
-    window.tempDpBase64 = null;
-    window.otpCode = null;
-    window.unsubMessages = null;
+    var currentUser = JSON.parse(localStorage.getItem('watschett_final_user')) || null;
+    var cloudUsers = [];
+    var currentTab = 'chats';
+    var currentFilter = 'all';
+    var activeChat = null;
+    var tempDpBase64 = null;
+    var otpCode = null;
+    var unsubMessages = null;
 
-    // Photo Compress Function (Taaki DP aur Chat Photo 100% fast lage)
-    window.compressImage = function(file, maxSize, callback) {
+    function compressImage(file, maxSize, callback) {
         const reader = new FileReader();
         reader.onload = function(e) {
             const img = new Image();
@@ -346,32 +343,32 @@
             };
         };
         reader.readAsDataURL(file);
-    };
+    }
 
-    window.handleSignupDp = function(e) {
+    function handleSignupDp(e) {
         if (!e.target.files[0]) return;
         compressImage(e.target.files[0], 200, (dataUrl) => {
             tempDpBase64 = dataUrl;
             document.getElementById('dpPreviewBox').innerHTML = `<img src="${dataUrl}">`;
         });
-    };
+    }
 
-    window.triggerOtp = function() {
+    function triggerOtp() {
         const mob = document.getElementById('inMobile').value.trim();
         if (mob.length !== 10) return alert("Sahi 10-digit mobile number dalein!");
         otpCode = Math.floor(100000 + Math.random() * 900000);
         document.getElementById('inOtp').style.display = 'block';
-        alert("Watschett Verification OTP: " + otpCode);
-    };
+        alert("Watschett OTP: " + otpCode);
+    }
 
-    window.completeSignup = async function() {
+    async function completeSignup() {
         const name = document.getElementById('inName').value.trim();
         const mobile = document.getElementById('inMobile').value.trim();
         const enteredOtp = document.getElementById('inOtp').value.trim();
         let userId = document.getElementById('inUserId').value.trim().toLowerCase();
 
         if (!name || mobile.length !== 10 || !userId) return alert("Saari jankari bharein!");
-        if (!otpCode || enteredOtp != otpCode) return alert("Pehle OTP verify karein taaki fake ID na bane!");
+        if (!otpCode || enteredOtp != otpCode) return alert("Pehle OTP verify karein!");
         if (!userId.startsWith('@')) userId = '@' + userId;
 
         const userObj = {
@@ -379,101 +376,86 @@
             dp: tempDpBase64 || "",
             hideMobile: false,
             blocked: [],
-            favorites: [],
             updatedAt: Date.now()
         };
 
         try {
-            await setDoc(doc(db, "users", userId), userObj);
+            await db.collection("users").doc(userId).set(userObj);
             currentUser = userObj;
             localStorage.setItem('watschett_final_user', JSON.stringify(currentUser));
             startAppSession();
         } catch (err) {
-            alert("Database Error: " + err.message);
+            alert("Firebase Error: " + err.message);
         }
-    };
-
-    window.startAppSession = function() {
+    }
+    function startAppSession() {
         document.getElementById('authScreen').style.display = 'none';
         document.getElementById('homeScreen').style.display = 'flex';
         refreshTopDp();
-        // Live Cloud Users Sunna
-        onSnapshot(collection(db, "users"), (snap) => {
+        db.collection("users").onSnapshot((snap) => {
             cloudUsers = [];
             snap.forEach(d => {
                 if (d.data().userId !== currentUser.userId) cloudUsers.push(d.data());
             });
             renderFeed();
         });
-    };
+    }
 
-    window.refreshTopDp = function() {
+    function refreshTopDp() {
         const el = document.getElementById('topMiniDp');
         el.innerHTML = currentUser.dp
             ? `<img src="${currentUser.dp}"><input type="file" accept="image/*" style="display:none;" onchange="updateProfileDp(event)">`
             : `${currentUser.name.charAt(0).toUpperCase()}<input type="file" accept="image/*" style="display:none;" onchange="updateProfileDp(event)">`;
-    };
+    }
 
-    window.updateProfileDp = function(e) {
+    function updateProfileDp(e) {
         if (!e.target.files[0]) return;
         compressImage(e.target.files[0], 200, async (dataUrl) => {
             currentUser.dp = dataUrl;
             localStorage.setItem('watschett_final_user', JSON.stringify(currentUser));
             refreshTopDp();
-            await setDoc(doc(db, "users", currentUser.userId), currentUser, { merge: true });
+            await db.collection("users").doc(currentUser.userId).set(currentUser, { merge: true });
             alert("Watschett DP update ho gayi!");
         });
-    };
+    }
 
-    // Tabs aur Filter Chips
-    window.switchTab = function(tab, el) {
+    function switchTab(tab, el) {
         currentTab = tab;
         document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
         el.classList.add('active');
         document.getElementById('filterChips').style.display = (tab === 'chats') ? 'flex' : 'none';
         renderFeed();
-    };
+    }
 
-    window.setFilter = function(filter, el) {
+    function setFilter(filter, el) {
         currentFilter = filter;
         document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
         el.classList.add('active');
         renderFeed();
-    };
+    }
 
-    window.renderFeed = function() {
+    function renderFeed() {
         const area = document.getElementById('mainContentArea');
         const q = document.getElementById('globalSearch').value.trim().toLowerCase();
         area.innerHTML = '';
 
         if (currentTab === 'updates') {
-            area.innerHTML = `<div style="padding:20px; text-align:center; color:#54656f;">
-                <h3>⭕ Watschett Status / Updates</h3><br>
-                <p>Yahan aapke doston ke 24-ghante wale photo aur text updates dikhenge.</p>
-            </div>`;
+            area.innerHTML = `<div style="padding:25px; text-align:center; color:#54656f;"><h3>⭕ Watschett Status</h3><br><p>Yahan doston ke 24-ghante wale updates dikhenge.</p></div>`;
             return;
         }
         if (currentTab === 'calls') {
-            area.innerHTML = `<div style="padding:20px; text-align:center; color:#54656f;">
-                <h3>📞 Recent Video & Voice Calls</h3><br>
-                <p>Kisi bhi contact ki chat khol kar upar <b>📹</b> ya <b>📞</b> button se direct call karein.</p>
-            </div>`;
+            area.innerHTML = `<div style="padding:25px; text-align:center; color:#54656f;"><h3>📞 Video & Voice Calls</h3><br><p>Kisi bhi chat mein upar <b>📹</b> ya <b>📞</b> dabakar call karein.</p></div>`;
             return;
         }
 
         let list = cloudUsers.filter(u => {
             if (currentUser.blocked && currentUser.blocked.includes(u.userId)) return false;
             if (!q) return true;
-            const matchName = u.name.toLowerCase().includes(q);
-            const matchId = u.userId.toLowerCase().includes(q);
-            const matchMobile = !u.hideMobile && u.mobile.includes(q);
-            return matchName || matchId || matchMobile;
+            return u.name.toLowerCase().includes(q) || u.userId.toLowerCase().includes(q) || (!u.hideMobile && u.mobile.includes(q));
         });
 
         if (list.length === 0) {
-            area.innerHTML = `<div style="padding:30px; text-align:center; color:#667781;">
-                Koi user nahi mila!<br><small>Niche <b>+</b> button dabakar doston ko Watschett par invite karein.</small>
-            </div>`;
+            area.innerHTML = `<div style="padding:30px; text-align:center; color:#667781;">Abhi koi aur user online nahi hai!<br><small>Dusre phone/browser mein ek aur ID banayein ya niche <b>+</b> dabakar invite karein.</small></div>`;
             return;
         }
 
@@ -485,21 +467,14 @@
             row.innerHTML = `
                 <div class="avatar-circle">${av}</div>
                 <div class="chat-meta">
-                    <div class="chat-top">
-                        <span class="chat-name">${u.name}</span>
-                        <span class="chat-time unread">Active</span>
-                    </div>
-                    <div class="chat-bottom">
-                        <span class="chat-preview">${u.userId} ${u.hideMobile ? '• Private No.' : '• ' + u.mobile}</span>
-                    </div>
-                </div>
-            `;
+                    <div class="chat-top"><span class="chat-name">${u.name}</span><span class="chat-time unread">Online</span></div>
+                    <div class="chat-bottom"><span class="chat-preview">${u.userId} ${u.hideMobile ? '• Private' : '• ' + u.mobile}</span></div>
+                </div>`;
             area.appendChild(row);
         });
-    };
+    }
 
-    // Real-Time Cloud Chat Open Karna
-    window.openChatModal = function(user) {
+    function openChatModal(user) {
         activeChat = user;
         document.getElementById('chatModal').style.display = 'flex';
         document.getElementById('chatHeaderName').innerText = user.name;
@@ -509,8 +484,7 @@
         const roomId = [currentUser.userId, user.userId].sort().join('_');
         if (unsubMessages) unsubMessages();
 
-        const q = query(collection(db, "chats", roomId, "messages"), orderBy("timestamp", "asc"));
-        unsubMessages = onSnapshot(q, (snap) => {
+        unsubMessages = db.collection("chats").doc(roomId).collection("messages").orderBy("timestamp", "asc").onSnapshot((snap) => {
             const box = document.getElementById('messagesContainer');
             box.innerHTML = '';
             snap.forEach(docSnap => {
@@ -525,39 +499,38 @@
             });
             box.scrollTop = box.scrollHeight;
         });
-    };
+    }
 
-    window.closeChatModal = function() {
+    function closeChatModal() {
         if (unsubMessages) unsubMessages();
         document.getElementById('chatModal').style.display = 'none';
         activeChat = null;
-    };
+    }
 
-    window.sendChatText = async function() {
+    async function sendChatText() {
         const input = document.getElementById('chatMsgInput');
         const text = input.value.trim();
         if (!text || !activeChat) return;
         input.value = '';
         const roomId = [currentUser.userId, activeChat.userId].sort().join('_');
         const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        await addDoc(collection(db, "chats", roomId, "messages"), {
+        await db.collection("chats").doc(roomId).collection("messages").add({
             senderId: currentUser.userId, text, time, timestamp: Date.now()
         });
-    };
+    }
 
-    window.sendChatPhoto = function(e) {
+    function sendChatPhoto(e) {
         if (!e.target.files[0] || !activeChat) return;
         compressImage(e.target.files[0], 500, async (dataUrl) => {
             const roomId = [currentUser.userId, activeChat.userId].sort().join('_');
             const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            await addDoc(collection(db, "chats", roomId, "messages"), {
+            await db.collection("chats").doc(roomId).collection("messages").add({
                 senderId: currentUser.userId, image: dataUrl, time, timestamp: Date.now()
             });
         });
-    };
+    }
 
-    // Direct ZegoCloud Video / Voice Call (Aapki Asli Keys ke saath)
-    window.startZegoCall = function(isVideo) {
+    function startZegoCall(isVideo) {
         if (!activeChat) return;
         const appID = 861532877;
         const serverSecret = "8cc6210ba9e634e3ac9a615d06565369";
@@ -577,18 +550,324 @@
                 document.getElementById('zegoCallContainer').innerHTML = '';
             }
         });
-    };
+    }
 
-    // Contacts Sync & Invite
-    window.deviceContacts = [];
-    window.openContactDrawer = function() {
+    function openContactDrawer() {
+        document.getElementById('contactDrawer').style.display = 'flex';
+        const box = document.getElementById('syncedContactsList');
+        let html = `<div style="padding:10px 16px; background:#f0f2f5; font-size:12px; font-weight:bold; color:#0a5c36;">WATSCHETT USERS (${cloudUsers.length})</div>`;
+        cloudUsers.forEach(u => {
+            const av = u.dp ? `<img src="${u.dp}">` : u.name.charAt(0).toUpperCase();
+            html += `<div class="chat-row" onclick="closeContactDrawer(); openChatModal(${JSON.stringify(u).replace(/"/g, '&quot;')})">
+                <div class="avatar-circle">${av}</div>
+                <div class="chat-meta"><div class="chat-name">${u.name}</div><div class="chat-preview">${u.userId}</div></div>
+            </div>`;
+        });
+        box.innerHTML = html;
+    }
+    function closeContactDrawer() { document.getElementById('contactDrawer').style.display = 'none'; }
+    function syncDeviceContacts() { alert("Mobile APK mein phone ke contacts sync honge!"); }
+
+    function toggleMenu() {
+        const m = document.getElementById('mainMenu');
+        m.style.display = (m.style.display === 'block') ? 'none' : 'block';
+    }
+    function createNewGroup() { toggleMenu(); const g = prompt("Group ka naam:"); if(g) alert("Group '" + g + "' ban gaya!"); }
+    async function togglePrivacy() {
+        currentUser.hideMobile = !currentUser.hideMobile;
+        document.getElementById('privacyStatus').innerText = currentUser.hideMobile ? "PRIVATE" : "ON";
+        localStorage.setItem('watschett_final_user', JSON.stringify(currentUser));
+        await db.collection("users").doc(currentUser.userId).set(currentUser, { merge: true });
+        toggleMenu();
+    }
+    async function chatSafetyMenu() {
+        if (!activeChat) return;
+        const act = prompt("1: Block User\n2: Report User");
+        if (act === "1") {
+            currentUser.blocked.push(activeChat.userId);
+            localStorage.setItem('watschett_final_user', JSON.stringify(currentUser));
+            await db.collection("users").doc(currentUser.userId).set(currentUser, { merge: true });
+            closeChatModal(); renderFeed();    function startAppSession() {
+        document.getElementById('authScreen').style.display = 'none';
+        document.getElementById('homeScreen').style.display = 'flex';
+        refreshTopDp();
+        db.collection("users").onSnapshot((snap) => {
+            cloudUsers = [];
+            snap.forEach(d => {
+                if (d.data().userId !== currentUser.userId) cloudUsers.push(d.data());
+            });
+            renderFeed();
+        });
+    }
+
+    function refreshTopDp() {
+        const el = document.getElementById('topMiniDp');
+        el.innerHTML = currentUser.dp
+            ? `<img src="${currentUser.dp}"><input type="file" accept="image/*" style="display:none;" onchange="updateProfileDp(event)">`
+            : `${currentUser.name.charAt(0).toUpperCase()}<input type="file" accept="image/*" style="display:none;" onchange="updateProfileDp(event)">`;
+    }
+
+    function updateProfileDp(e) {
+        if (!e.target.files[0]) return;
+        compressImage(e.target.files[0], 200, async (dataUrl) => {
+            currentUser.dp = dataUrl;
+            localStorage.setItem('watschett_final_user', JSON.stringify(currentUser));
+            refreshTopDp();
+            await db.collection("users").doc(currentUser.userId).set(currentUser, { merge: true });
+            alert("Watschett DP update ho gayi!");
+        });
+    }
+
+    function switchTab(tab, el) {
+        currentTab = tab;
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById('filterChips').style.display = (tab === 'chats') ? 'flex' : 'none';
+        renderFeed();
+    }
+
+    function setFilter(filter, el) {
+        currentFilter = filter;
+        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        el.classList.add('active');
+        renderFeed();
+    }
+
+    function renderFeed() {
+        const area = document.getElementById('mainContentArea');
+        const q = document.getElementById('globalSearch').value.trim().toLowerCase();
+        area.innerHTML = '';
+
+        if (currentTab === 'updates') {
+            area.innerHTML = `<div style="padding:25px; text-align:center; color:#54656f;"><h3>⭕ Watschett Updates</h3><br><p>Yahan 24-ghante wale photo aur text status dikhenge.</p></div>`;
+            return;
+        }
+        if (currentTab === 'calls') {
+            area.innerHTML = `<div style="padding:25px; text-align:center; color:#54656f;"><h3>📞 Video & Voice Calls</h3><br><p>Kisi bhi contact ki chat khol kar <b>📹</b> ya <b>📞</b> button se call karein.</p></div>`;
+            return;
+        }
+
+        let list = cloudUsers.filter(u => {
+            if (currentUser.blocked && currentUser.blocked.includes(u.userId)) return false;
+            if (!q) return true;
+            return u.name.toLowerCase().includes(q) || u.userId.toLowerCase().includes(q) || (!u.hideMobile && u.mobile.includes(q));
+        });
+
+        if (list.length === 0) {
+            area.innerHTML = `<div style="padding:30px; text-align:center; color:#667781;">Abhi koi aur user nahi juda hai!<br><small>Dusre phone/browser se ek aur ID banayein ya <b>+</b> se invite karein.</small></div>`;
+            return;
+        }
+
+        list.forEach(u => {
+            const row = document.createElement('div');
+            row.className = 'chat-row';
+            row.onclick = () => openChatModal(u);
+            const av = u.dp ? `<img src="${u.dp}">` : u.name.charAt(0).toUpperCase();
+            row.innerHTML = `
+                <div class="avatar-circle">${av}</div>
+                <div class="chat-meta">
+                    <div class="chat-top"><span class="chat-name">${u.name}</span><span class="chat-time unread">Online</span></div>
+                    <div class="chat-bottom"><span class="chat-preview">${u.userId} ${u.hideMobile ? '• Private' : '• ' + u.mobile}</span></div>
+                </div>`;
+            area.appendChild(row);
+        });
+    }
+
+    function openChatModal(user) {
+        activeChat = user;
+        document.getElementById('chatModal').style.display = 'flex';
+        document.getElementById('chatHeaderName').innerText = user.name;
+        document.getElementById('chatHeaderSub').innerText = `${user.userId} • Online`;
+        document.getElementById('chatHeaderDp').innerHTML = user.dp ? `<img src="${user.dp}">` : user.name.charAt(0).toUpperCase();
+
+        const roomId = [currentUser.userId, user.userId].sort().join('_');
+        if (unsubMessages) unsubMessages();
+
+        unsubMessages = db.collection("chats").doc(roomId).collection("messages").orderBy("timestamp", "asc").onSnapshot((snap) => {
+            const box = document.getElementById('messagesContainer');
+            box.innerHTML = '';
+            snap.forEach(docSnap => {
+                const m = docSnap.data();
+                const isMe = m.senderId === currentUser.userId;
+                const b = document.createElement('div');
+                b.className = `bubble ${isMe ? 'me' : 'them'}`;
+                let bodyHtml = m.text ? `<p>${m.text}</p>` : '';
+                if (m.image) bodyHtml += `<img src="${m.image}">`;
+                b.innerHTML = `${bodyHtml}<div class="bubble-time">${m.time || ''} ${isMe ? '✓✓' : ''}</div>`;
+                box.appendChild(b);
+            });
+            box.scrollTop = box.scrollHeight;
+        });
+    }
+
+    function closeChatModal() {
+        if (unsubMessages) unsubMessages();
+        document.getElementById('chatModal').style.display = 'none';
+        activeChat = null;
+    }
+
+    async function sendChatText() {
+        const input = document.getElementById('chatMsgInput');
+        const text = input.value.trim();
+        if (!text || !activeChat) return;
+        input.value = '';
+        const roomId = [currentUser.userId, activeChat.userId].sort().join('_');
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        await db.collection("chats").doc(roomId).collection("messages").add({
+            senderId: currentUser.userId, text, time, timestamp: Date.now()
+        });
+    }
+
+    function sendChatPhoto(e) {
+        if (!e.target.files[0] || !activeChat) return;
+        compressImage(e.target.files[0], 500, async (dataUrl) => {
+            const roomId = [currentUser.userId, activeChat.userId].sort().join('_');
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            await db.collection("chats").doc(roomId).collection("messages").add({
+                senderId: currentUser.userId, image: dataUrl, time, timestamp: Date.now()
+            });
+        });
+    }
+
+    function startZegoCall(isVideo) {
+        if (!activeChat) return;
+        const appID = 861532877;
+        const serverSecret = "8cc6210ba9e634e3ac9a615d06565369";
+        const roomID = [currentUser.userId, activeChat.userId].sort().join('_').replace(/[^a-zA-Z0-9]/g, '');
+        const userID = currentUser.userId.replace(/[^a-zA-Z0-9]/g, '') + "_" + Math.floor(Math.random()*1000);
+        const kitToken = ZegoUIKitPrebuilt.generateKitTokenForTest(appID, serverSecret, roomID, userID, currentUser.name);
+
+        document.getElementById('callScreenModal').style.display = 'flex';
+        const zp = ZegoUIKitPrebuilt.create(kitToken);
+        zp.joinRoom({
+            container: document.getElementById("zegoCallContainer"),
+            scenario: { mode: ZegoUIKitPrebuilt.OneONoneCall },
+            turnOnCameraWhenJoining: isVideo,
+            showMyCameraToggleButton: isVideo,
+            onLeaveRoom: () => {
+                document.getElementById('callScreenModal').style.display = 'none';
+                document.getElementById('zegoCallContainer').innerHTML = '';
+            }
+        });
+    }
+
+    var deviceContacts = [];
+    function openContactDrawer() { document.getElementById('contactDrawer').style.display = 'flex'; renderContactsDrawer(); }
+    function closeContactDrawer() { document.getElementById('contactDrawer').style.display = 'none'; }
+    async function syncDeviceContacts() {
+        if ('contacts' in navigator && 'select' in navigator.contacts) {
+            try {
+                const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true });
+                picked.forEach(c => { if (c.tel && c.tel[0]) deviceContacts.push({ name: c.name[0] || 'Contact', mobile: c.tel[0].replace(/\D/g, '').slice(-10) }); });
+                renderContactsDrawer();
+            } catch (e) {}
+        } else { alert("Android Mobile APK mein phone ke contacts khulenge!"); }
+    }
+    function renderContactsDrawer() {
+        const box = document.getElementById('syncedContactsList');
+        let html = `<div style="padding:10px 16px; background:#f0f2f5; font-size:12px; font-weight:bold; color:#0a5c36;">WATSCHETT USERS (${cloudUsers.length})</div>`;
+        cloudUsers.forEach(u => {
+            const av = u.dp ? `<img src="${u.dp}">` : u.name.charAt(0).toUpperCase();
+            html += `<div class="chat-row" onclick="closeContactDrawer(); openChatModal(${JSON.stringify(u).replace(/"/g, '&quot;')})"><div class="avatar-circle">${av}</div><div class="chat-meta"><div class="chat-name">${u.name}</div><div class="chat-preview">${u.userId}</div></div></div>`;
+        });
+        box.innerHTML = html;
+    }
+
+    function toggleMenu() { const m = document.getElementById('mainMenu'); m.style.display = (m.style.display === 'block') ? 'none' : 'block'; }
+    function createNewGroup() { toggleMenu(); const g = prompt("Group ka naam:"); if (g) alert("Group '" + g + "' ban gaya!"); }
+    async function togglePrivacy() {
+        currentUser.hideMobile = !currentUser.hideMobile;
+        document.getElementById('privacyStatus').innerText = currentUser.hideMobile ? "PRIVATE" : "ON";
+        localStorage.setItem('watschett_final_user', JSON.stringify(currentUser));
+    function openChatModal(user) {
+        activeChat = user;
+        document.getElementById('chatModal').style.display = 'flex';
+        document.getElementById('chatHeaderName').innerText = user.name;
+        document.getElementById('chatHeaderSub').innerText = `${user.userId} • Online`;
+        document.getElementById('chatHeaderDp').innerHTML = user.dp ? `<img src="${user.dp}">` : user.name.charAt(0).toUpperCase();
+
+        const roomId = [currentUser.userId, user.userId].sort().join('_');
+        if (unsubMessages) unsubMessages();
+
+        unsubMessages = db.collection("chats").doc(roomId).collection("messages")
+            .orderBy("timestamp", "asc")
+            .onSnapshot((snap) => {
+                const box = document.getElementById('messagesContainer');
+                box.innerHTML = '';
+                snap.forEach(docSnap => {
+                    const m = docSnap.data();
+                    const isMe = m.senderId === currentUser.userId;
+                    const b = document.createElement('div');
+                    b.className = `bubble ${isMe ? 'me' : 'them'}`;
+                    let bodyHtml = m.text ? `<p>${m.text}</p>` : '';
+                    if (m.image) bodyHtml += `<img src="${m.image}">`;
+                    b.innerHTML = `${bodyHtml}<div class="bubble-time">${m.time || ''} ${isMe ? '✓✓' : ''}</div>`;
+                    box.appendChild(b);
+                });
+                box.scrollTop = box.scrollHeight;
+            });
+    }
+
+    function closeChatModal() {
+        if (unsubMessages) unsubMessages();
+        document.getElementById('chatModal').style.display = 'none';
+        activeChat = null;
+    }
+
+    async function sendChatText() {
+        const input = document.getElementById('chatMsgInput');
+        const text = input.value.trim();
+        if (!text || !activeChat) return;
+        input.value = '';
+        const roomId = [currentUser.userId, activeChat.userId].sort().join('_');
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        await db.collection("chats").doc(roomId).collection("messages").add({
+            senderId: currentUser.userId, text, time, timestamp: Date.now()
+        });
+    }
+
+    function sendChatPhoto(e) {
+        if (!e.target.files[0] || !activeChat) return;
+        compressImage(e.target.files[0], 500, async (dataUrl) => {
+            const roomId = [currentUser.userId, activeChat.userId].sort().join('_');
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            await db.collection("chats").doc(roomId).collection("messages").add({
+                senderId: currentUser.userId, image: dataUrl, time, timestamp: Date.now()
+            });
+        });
+    }
+
+    function startZegoCall(isVideo) {
+        if (!activeChat) return;
+        const appID = 861532877;
+        const serverSecret = "8cc6210ba9e634e3ac9a615d06565369";
+        const roomID = [currentUser.userId, activeChat.userId].sort().join('_').replace(/[^a-zA-Z0-9]/g, '');
+        const userID = currentUser.userId.replace(/[^a-zA-Z0-9]/g, '') + "_" + Math.floor(Math.random()*1000);
+        const kitToken = ZegoUIKitPrebuilt.generateKitTokenForTest(appID, serverSecret, roomID, userID, currentUser.name);
+
+        document.getElementById('callScreenModal').style.display = 'flex';
+        const zp = ZegoUIKitPrebuilt.create(kitToken);
+        zp.joinRoom({
+            container: document.getElementById("zegoCallContainer"),
+            scenario: { mode: ZegoUIKitPrebuilt.OneONoneCall },
+            turnOnCameraWhenJoining: isVideo,
+            showMyCameraToggleButton: isVideo,
+            onLeaveRoom: () => {
+                document.getElementById('callScreenModal').style.display = 'none';
+                document.getElementById('zegoCallContainer').innerHTML = '';
+            }
+        });
+    }
+
+    var deviceContacts = [];
+    function openContactDrawer() {
         document.getElementById('contactDrawer').style.display = 'flex';
         renderContactsDrawer();
-    };
-    window.closeContactDrawer = function() {
+    }
+    function closeContactDrawer() {
         document.getElementById('contactDrawer').style.display = 'none';
-    };
-    window.syncDeviceContacts = async function() {
+    }
+    async function syncDeviceContacts() {
         if ('contacts' in navigator && 'select' in navigator.contacts) {
             try {
                 const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true });
@@ -602,10 +881,10 @@
         } else {
             alert("Android Mobile App (APK) mein 'Sync Contacts' dabane par phone ke saare contacts khul jayenge!");
         }
-    };
-    window.renderContactsDrawer = function() {
+    }
+    function renderContactsDrawer() {
         const box = document.getElementById('syncedContactsList');
-        let html = `<div style="padding:10px 16px; background:#f0f2f5; font-size:12px; font-weight:bold; color:#0a5c36;">WATSCHETT PAR MAUJOOD LOG (${cloudUsers.length})</div>`;
+        let html = `<div style="padding:10px 16px; background:#f0f2f5; font-size:12px; font-weight:bold; color:#0a5c36;">WATSCHETT USERS (${cloudUsers.length})</div>`;
         cloudUsers.forEach(u => {
             const av = u.dp ? `<img src="${u.dp}">` : u.name.charAt(0).toUpperCase();
             html += `<div class="chat-row" onclick="closeContactDrawer(); openChatModal(${JSON.stringify(u).replace(/"/g, '&quot;')})">
@@ -613,71 +892,54 @@
                 <div class="chat-meta"><div class="chat-name">${u.name}</div><div class="chat-preview">${u.userId}</div></div>
             </div>`;
         });
-        if (deviceContacts.length > 0) {
-            html += `<div style="padding:10px 16px; background:#f0f2f5; font-size:12px; font-weight:bold; color:#54656f;">INVITE KAREIN</div>`;
-            deviceContacts.forEach(dc => {
-                const msg = encodeURIComponent(`Watschett par aao! Meri ID ${currentUser.userId} hai.`);
-                html += `<div class="chat-row">
-                    <div class="avatar-circle">${dc.name.charAt(0)}</div>
-                    <div class="chat-meta"><div class="chat-name">${dc.name}</div><div class="chat-preview">${dc.mobile}</div></div>
-                    <a href="https://wa.me{dc.mobile}?text=${msg}" target="_blank" class="invite-pill">Invite 📲</a>
-                </div>`;
-            });
-        }
         box.innerHTML = html;
-    };
+    }
 
-    // Menu & Play Store Legal Safety Functions
-    window.toggleMenu = function() {
-        const m = document.getElementById('mainMenu');        m.style.display = (m.style.display === 'block') ? 'none' : 'block';
-    };
-
-    window.createNewGroup = function() {
+    function toggleMenu() {
+        const m = document.getElementById('mainMenu');
+        m.style.display = (m.style.display === 'block') ? 'none' : 'block';
+    }
+    function createNewGroup() {
         toggleMenu();
         const gName = prompt("Naye Group ka naam likhein:");
-        if (gName) alert("Group '" + gName + "' ban gaya! Ab aap members add kar sakte hain.");
-    };
-
-    window.togglePrivacy = async function() {
+        if (gName) alert("Group '" + gName + "' ban gaya!");
+    }
+    async function togglePrivacy() {
         currentUser.hideMobile = !currentUser.hideMobile;
         document.getElementById('privacyStatus').innerText = currentUser.hideMobile ? "PRIVATE" : "ON";
         localStorage.setItem('watschett_final_user', JSON.stringify(currentUser));
-        await setDoc(doc(db, "users", currentUser.userId), currentUser, { merge: true });
+        await db.collection("users").doc(currentUser.userId).set(currentUser, { merge: true });
         toggleMenu();
-    };
-
-    window.chatSafetyMenu = async function() {
+    }
+    async function chatSafetyMenu() {
         if (!activeChat) return;
         const act = prompt("1 likhein BLOCK karne ke liye\n2 likhein REPORT karne ke liye:");
         if (act === "1") {
             currentUser.blocked.push(activeChat.userId);
             localStorage.setItem('watschett_final_user', JSON.stringify(currentUser));
-            await setDoc(doc(db, "users", currentUser.userId), currentUser, { merge: true });
+            await db.collection("users").doc(currentUser.userId).set(currentUser, { merge: true });
             alert(activeChat.name + " ko Block kar diya gaya hai.");
             closeChatModal();
             renderFeed();
         } else if (act === "2") {
-            await addDoc(collection(db, "reports"), { reportedUser: activeChat.userId, by: currentUser.userId, time: Date.now() });
-            alert("Report darj ho gayi hai. 24 ghante mein action liya jayega.");
+            await db.collection("reports").add({ reportedUser: activeChat.userId, by: currentUser.userId, time: Date.now() });
+            alert("Report darj ho gayi hai.");
         }
-    };
-
-    window.showLegalPolicy = function() {
+    }
+    function showLegalPolicy() {
         toggleMenu();
-        alert("Watschett Privacy Policy & Terms:\n1. Aapki personal chats aur photos surakshit hain.\n2. Kisi bhi galat vyavahar par Block/Report ka upyog karein.\n3. Aap kabhi bhi apna account aur data delete kar sakte hain.");
-    };
-
-    window.deleteMyAccount = async function() {
-        if (confirm("Kya aap sach mein apna Watschett account aur saara data hamesha ke liye delete karna chahte hain?")) {
-            await deleteDoc(doc(db, "users", currentUser.userId));
+        alert("Watschett Privacy Policy & Terms:\n1. Aapki chats aur photos surakshit hain.\n2. Galat vyavahar par Block/Report karein.\n3. Aap kabhi bhi apna account delete kar sakte hain.");
+    }
+    async function deleteMyAccount() {
+        if (confirm("Kya aap sach mein apna account delete karna chahte hain?")) {
+            await db.collection("users").doc(currentUser.userId).delete();
             localStorage.removeItem('watschett_final_user');
             location.reload();
         }
-    };
+    }
 
     if (currentUser) startAppSession();
 </script>
 </body>
 </html>
-
 
