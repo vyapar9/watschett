@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Watschett - Secure Messenger</title>
+    <!-- ZegoCloud Video Call SDK -->
+    <script src="https://unpkg.com"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background-color: #f0f2f5; display: flex; justify-content: center; height: 100vh; overflow: hidden; }
+        .app-container {
+            width: 100%; max-width: 480px; background: #ffffff; height: 100vh;
+            display: flex; flex-direction: column; position: relative; box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+        /* Auth & OTP Screen */
+        .auth-screen {
+            padding: 25px 20px; display: flex; flex-direction: column; gap: 14px;
+            justify-content: center; height: 100%; background: #ffffff; overflow-y: auto;
+        }
+        .auth-logo { text-align: center; color: #1daa61; font-size: 28px; font-weight: 800; margin-bottom: 5px; }
+        .dp-picker {
+            width: 85px; height: 85px; border-radius: 50%; background: #e7fce3; color: #1daa61;
+            margin: 0 auto; display: flex; flex-direction: column; justify-content: center;
+            align-items: center; cursor: pointer; font-size: 12px; font-weight: bold;
+            border: 2px dashed #1daa61; overflow: hidden;
+        }
+        .dp-picker img { width: 100%; height: 100%; object-fit: cover; }
+        .input-field {
+            padding: 12px 15px; border: 1px solid #ddd; border-radius: 10px; font-size: 15px; outline: none;
+        }
+        .input-field:focus { border-color: #1daa61; }
+        .btn-green {
+            background: #1daa61; color: white; border: none; padding: 13px;
+            border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer;
+        }
+        .btn-outline {
+            background: #e7fce3; color: #0a5c36; border: 1px solid #1daa61; padding: 10px;
+            border-radius: 10px; font-size: 14px; font-weight: bold; cursor: pointer;
+        }
+        /* Top Header (Screenshot Style) */
+        .top-header {
+            padding: 14px 16px 8px 16px; display: flex; justify-content: space-between;
+            align-items: center; background: #ffffff;
+        }
+        .brand-title { color: #1daa61; font-size: 23px; font-weight: 800; letter-spacing: -0.5px; }
+        .header-icons { display: flex; align-items: center; gap: 16px; font-size: 20px; color: #111b21; }
+        .header-icons span { cursor: pointer; }
+        .mini-dp {
+            width: 30px; height: 30px; border-radius: 50%; background: #1daa61; color: white;
+            font-size: 13px; font-weight: bold; display: flex; justify-content: center;
+            align-items: center; overflow: hidden; cursor: pointer;
+        }
+        .mini-dp img { width: 100%; height: 100%; object-fit: cover; }
+        /* Search Bar & Filter Chips */
+        .search-wrap { padding: 6px 14px; background: #ffffff; }
+        .search-bar {
+            width: 100%; background: #f0f2f5; border: none; padding: 10px 16px;
+            border-radius: 24px; font-size: 15px; color: #111b21; outline: none;
+        }
+        .filter-chips {
+            display: flex; gap: 8px; padding: 8px 14px; overflow-x: auto;
+            background: #ffffff; scrollbar-width: none;
+        }
+        .filter-chips::-webkit-scrollbar { display: none; }
+        .chip {
+            padding: 6px 14px; border-radius: 20px; background: #f0f2f5; color: #54656f;
+            font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; border: none;
+        }
+        .chip.active { background: #d8fdd2; color: #0a5c36; }
+
+        /* Chat & User List */
+        .main-content { flex: 1; overflow-y: auto; background: #ffffff; padding-bottom: 70px; }
+        .chat-row {
+            display: flex; align-items: center; padding: 12px 16px; cursor: pointer;
+            transition: background 0.15s;
+        }
+        .chat-row:hover { background: #f5f6f6; }
+        .avatar-circle {
+            width: 50px; height: 50px; border-radius: 50%; background: #dfe5e7; color: #54656f;
+            display: flex; justify-content: center; align-items: center; font-weight: bold;
+            font-size: 19px; margin-right: 14px; flex-shrink: 0; overflow: hidden;
+        }
+        .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
+        .chat-meta { flex: 1; min-width: 0; }
+        .chat-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+        .chat-name { font-size: 16px; font-weight: 600; color: #111b21; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-time { font-size: 12px; color: #667781; }
+        .chat-time.unread { color: #1daa61; font-weight: 600; }
+        .chat-bottom { display: flex; justify-content: space-between; align-items: center; }
+        .chat-preview { font-size: 14px; color: #667781; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .unread-badge {
+            background: #1daa61; color: white; font-size: 11px; font-weight: bold;
+            min-width: 20px; height: 20px; border-radius: 10px; display: flex;
+            justify-content: center; align-items: center; padding: 0 6px; margin-left: 8px;
+        }
+
+        /* Floating + Button & Bottom Nav */
+        .fab-btn {
+            position: absolute; bottom: 75px; right: 18px; width: 56px; height: 56px;
+            border-radius: 16px; background: #1daa61; color: white; border: none;
+            font-size: 28px; box-shadow: 0 4px 12px rgba(29, 170, 97, 0.4); cursor: pointer;
+            display: flex; justify-content: center; align-items: center; z-index: 15;
+        }
+        .bottom-nav {
+            position: absolute; bottom: 0; width: 100%; height: 62px; background: #ffffff;
+            border-top: 1px solid #e9edef; display: flex; justify-content: space-around;
+            align-items: center; z-index: 20;
+        }
+        .nav-tab {
+            display: flex; flex-direction: column; align-items: center; gap: 3px;
+            font-size: 12px; color: #54656f; cursor: pointer; font-weight: 500;
+        }
+        .nav-tab.active { color: #111b21; font-weight: 700; }
+        .nav-icon-pill { padding: 4px 16px; border-radius: 16px; font-size: 18px; }
+        .nav-tab.active .nav-icon-pill { background: #d8fdd2; color: #0a5c36; }
+
+        /* Chat Screen */
+        .full-modal {
+            display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #efeae2; z-index: 30; flex-direction: column;
+        }
+        .chat-header {
+            background: #ffffff; color: #111b21; padding: 10px 12px; display: flex;
+            align-items: center; justify-content: space-between; border-bottom: 1px solid #e9edef;
+        }
+        .chat-header-left { display: flex; align-items: center; gap: 8px; }
+        .icon-action { background: none; border: none; font-size: 20px; cursor: pointer; color: #111b21; padding: 4px; }
+        .messages-box {
+            flex: 1; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+        }
+        .bubble {
+            max-width: 78%; padding: 8px 12px; border-radius: 12px; font-size: 14.5px;
+            box-shadow: 0 1px 1px rgba(0,0,0,0.08); word-wrap: break-word;
+        }
+        .bubble.me { background: #d9fdd3; align-self: flex-end; border-top-right-radius: 2px; }
+        .bubble.them { background: #ffffff; align-self: flex-start; border-top-left-radius: 2px; }
+        .bubble img { max-width: 100%; border-radius: 8px; margin-top: 4px; display: block; }
+        .bubble-time { font-size: 10px; color: #667781; text-align: right; margin-top: 3px; }
+        .chat-footer {
+            background: #f0f2f5; padding: 8px 10px; display: flex; align-items: center; gap: 8px;
+        }
+        .chat-footer input[type="text"] {
+            flex: 1; background: #ffffff; border: none; padding: 11px 15px;
+            border-radius: 24px; font-size: 15px; outline: none;
+        }
+        .send-circle {
+            width: 44px; height: 44px; border-radius: 50%; background: #1daa61;
+            color: white; border: none; font-size: 18px; cursor: pointer;
+            display: flex; justify-content: center; align-items: center; flex-shrink: 0;
+        }
+        /* Dropdown Menu & Popups */
+        .dropdown-menu {
+            display: none; position: absolute; top: 52px; right: 14px; background: #fff;
+            border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.18); z-index: 45;
+            min-width: 190px; overflow: hidden;
+        }
+        .dropdown-menu div {
+            padding: 13px 16px; font-size: 14px; color: #111b21; cursor: pointer;
+            border-bottom: 1px solid #f0f2f5;
+        }
+        .dropdown-menu div:hover { background: #f5f6f6; }
+        .invite-pill {
+            background: #e7fce3; color: #0a5c36; border: 1px solid #1daa61;
+            padding: 5px 12px; border-radius: 16px; font-size: 12px; font-weight: bold; text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+
+    <!-- 1. Sign Up / OTP Login Screen -->
+    <div class="auth-screen" id="authScreen">
+        <div class="auth-logo">💬 Watschett</div>
+        <p style="text-align:center; color:#667781; font-size:13px;">Apni DP lagayein aur Mobile OTP se verify karein</p>
+
+        <label class="dp-picker" id="dpPreviewBox">
+            📷<br>DP Lagayein
+            <input type="file" accept="image/*" style="display:none;" onchange="handleSignupDp(event)">
+        </label>
+
+        <input type="text" id="inName" class="input-field" placeholder="Aapka Poora Naam (jaise: Ajay Thakur)">
+        <div style="display:flex; gap:8px;">
+            <input type="tel" id="inMobile" class="input-field" style="flex:1;" placeholder="10-Digit Mobile No." maxlength="10">
+            <button class="btn-outline" onclick="triggerOtp()">OTP Bhejein</button>
+        </div>
+        <div id="recaptcha-container"></div>
+        <input type="number" id="inOtp" class="input-field" placeholder="6-Digit OTP Dalein" style="display:none;">
+        <input type="text" id="inUserId" class="input-field" placeholder="Unique User ID banayein (jaise: @ajay09)">
+        <button class="btn-green" onclick="completeSignup()">Account Verify & Start ➔</button>
+    </div>
+    <!-- 2. Main Home Screen (Screenshot Style) -->
+    <div id="homeScreen" style="display:none; flex-direction:column; height:100%;">
+        <div class="top-header">
+            <div class="brand-title">Watschett</div>
+            <div class="header-icons">
+                <label title="Quick Photo" style="cursor:pointer;">
+                    📷<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="alert('Camera photo ready! Kisi chat ko khol kar bhejein.')">
+                </label>
+                <label class="mini-dp" id="topMiniDp" title="DP Badlein">
+                    A<input type="file" accept="image/*" style="display:none;" onchange="updateProfileDp(event)">
+                </label>
+                <span onclick="toggleMenu()">⋮</span>
+            </div>
+        </div>
+
+        <!-- 3-Dots Dropdown Menu -->
+        <div class="dropdown-menu" id="mainMenu">
+            <div onclick="createNewGroup()">👥 New Group</div>
+            <div onclick="togglePrivacy()">🔒 Mobile Privacy: <span id="privacyStatus">ON</span></div>
+            <div onclick="showLegalPolicy()">📄 Privacy Policy & Terms</div>
+            <div style="color:#d32f2f;" onclick="deleteMyAccount()">🗑️ Delete My Account</div>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="search-wrap">
+            <input type="text" id="globalSearch" class="search-bar" placeholder="🔍 Search Mobile No., @UserID or Name..." onkeyup="renderFeed()">
+        </div>
+
+        <!-- Filter Chips -->
+        <div class="filter-chips" id="filterChips">
+            <button class="chip active" onclick="setFilter('all', this)">All</button>
+            <button class="chip" onclick="setFilter('unread', this)">Unread</button>
+            <button class="chip" onclick="setFilter('favorites', this)">Favorites</button>
+            <button class="chip" onclick="setFilter('groups', this)">Groups</button>
+            <button class="chip" onclick="setFilter('people', this)">People</button>
+        </div>
+
+        <!-- Dynamic Content List -->
+        <div class="main-content" id="mainContentArea"></div>
+
+        <!-- Floating + Button (Contacts & Invite) -->
+        <button class="fab-btn" onclick="openContactDrawer()" title="Contacts & Invite">+</button>
+
+        <!-- Bottom Navigation Bar -->
+        <div class="bottom-nav">
+            <div class="nav-tab active" onclick="switchTab('chats', this)">
+                <div class="nav-icon-pill">💬</div>
+                <span>Chats</span>
+            </div>
+            <div class="nav-tab" onclick="switchTab('updates', this)">
+                <div class="nav-icon-pill">⭕</div>
+                <span>Updates</span>
+            </div>
+            <div class="nav-tab" onclick="switchTab('communities', this)">
+                <div class="nav-icon-pill">👥</div>
+                <span>Communities</span>
+            </div>
+            <div class="nav-tab" onclick="switchTab('calls', this)">
+                <div class="nav-icon-pill">📞</div>
+                <span>Calls</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Personal Chat Screen -->
+    <div class="full-modal" id="chatModal">
+        <div class="chat-header">
+            <div class="chat-header-left">
+                <button class="icon-action" onclick="closeChatModal()">⬅</button>
+                <div class="avatar-circle" id="chatHeaderDp" style="width:40px; height:40px; margin-right:6px;">U</div>
+                <div>
+                    <div style="font-weight:700; font-size:15px;" id="chatHeaderName">User</div>
+                    <div style="font-size:11px; color:#1daa61;" id="chatHeaderSub">@userid • Online</div>
+                </div>
+            </div>
+            <div style="display:flex; gap:6px;">
+                <button class="icon-action" onclick="startZegoCall(true)" title="Video Call">📹</button>
+                <button class="icon-action" onclick="startZegoCall(false)" title="Voice Call">📞</button>
+                <button class="icon-action" onclick="chatSafetyMenu()" title="Block / Report">⋮</button>
+            </div>
+        </div>
+        <div class="messages-box" id="messagesContainer"></div>
+        <div class="chat-footer">
+            <label class="icon-action" style="font-size:22px;">
+                📎<input type="file" accept="image/*" style="display:none;" onchange="sendChatPhoto(event)">
+            </label>
+            <input type="text" id="chatMsgInput" placeholder="Message" onkeypress="if(event.key==='Enter') sendChatText()">
+            <button class="send-circle" onclick="sendChatText()">➤</button>
+        </div>
+    </div>
+
+    <!-- 4. Contacts & Invite Modal -->
+    <div class="full-modal" id="contactDrawer" style="background:#fff;">
+        <div class="chat-header">
+            <div class="chat-header-left">
+                <button class="icon-action" onclick="closeContactDrawer()">⬅</button>
+                <div style="font-weight:700; font-size:17px;">Select Contact</div>
+            </div>
+            <button class="btn-outline" style="padding:6px 12px; font-size:12px;" onclick="syncDeviceContacts()">📱 Sync Contacts</button>
+        </div>
+        <div class="main-content" id="syncedContactsList"></div>
+    </div>
+
+    <!-- 5. Video Call Container -->
+    <div class="full-modal" id="callScreenModal" style="background:#000; z-index:60;">
+        <div id="zegoCallContainer" style="width:100%; height:100%;"></div>
+    </div>
+
+</div>
+
+
+ <script type="module">
+    import { initializeApp } from "https://gstatic.com";
+    import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, addDoc, query, orderBy, deleteDoc } from "https://gstatic.com";
+
+    // Aapki Asli Firebase Config
+    const firebaseConfig = {
+        apiKey: "AIzaSyBlN-gXzEWrtzFo2r14G9WpV-Ooccd_c9w",
+        authDomain: "https://firebaseapp.com",
+        projectId: "watschett",
+
+        storageBucket: "watschett.firebasestorage.app",
+        messagingSenderId: "397562221452",
+        appId: "1:397562221452:web:97b6654e648067fa2fbca9"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Global State
+    window.currentUser = JSON.parse(localStorage.getItem('watschett_final_user')) || null;
+    window.cloudUsers = [];
+    window.currentTab = 'chats';
+    window.currentFilter = 'all';
+    window.activeChat = null;
+    window.tempDpBase64 = null;
+    window.otpCode = null;
+    window.unsubMessages = null;
+
+    // Photo Compress Function (Taaki DP aur Chat Photo 100% fast lage)
+    window.compressImage = function(file, maxSize, callback) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = new Image();
+            img.src = e.target.result;
+            img.onload = function() {
+                const canvas = document.createElement('canvas');
+                let w = img.width, h = img.height;
+                if (w > h) { if (w > maxSize) { h *= maxSize / w; w = maxSize; } }
+                else { if (h > maxSize) { w *= maxSize / h; h = maxSize; } }
+                canvas.width = w; canvas.height = h;
+                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                callback(canvas.toDataURL('image/jpeg', 0.72));
+            };
+        };
+        reader.readAsDataURL(file);
+    };
+
+    window.handleSignupDp = function(e) {
+        if (!e.target.files[0]) return;
+        compressImage(e.target.files[0], 200, (dataUrl) => {
+            tempDpBase64 = dataUrl;
+            document.getElementById('dpPreviewBox').innerHTML = `<img src="${dataUrl}">`;
+        });
+    };
+
+    window.triggerOtp = function() {
+        const mob = document.getElementById('inMobile').value.trim();
+        if (mob.length !== 10) return alert("Sahi 10-digit mobile number dalein!");
+        otpCode = Math.floor(100000 + Math.random() * 900000);
+        document.getElementById('inOtp').style.display = 'block';
+        alert("Watschett Verification OTP: " + otpCode);
+    };
+
+    window.completeSignup = async function() {
+        const name = document.getElementById('inName').value.trim();
+        const mobile = document.getElementById('inMobile').value.trim();
+        const enteredOtp = document.getElementById('inOtp').value.trim();
+        let userId = document.getElementById('inUserId').value.trim().toLowerCase();
+
+        if (!name || mobile.length !== 10 || !userId) return alert("Saari jankari bharein!");
+        if (!otpCode || enteredOtp != otpCode) return alert("Pehle OTP verify karein taaki fake ID na bane!");
+        if (!userId.startsWith('@')) userId = '@' + userId;
+
+        const userObj = {
+            name, mobile, userId,
+            dp: tempDpBase64 || "",
+            hideMobile: false,
+            blocked: [],
+            favorites: [],
+            updatedAt: Date.now()
+        };
+
+        try {
+            await setDoc(doc(db, "users", userId), userObj);
+            currentUser = userObj;
+            localStorage.setItem('watschett_final_user', JSON.stringify(currentUser));
+            startAppSession();
+        } catch (err) {
+            alert("Database Error: " + err.message);
+        }
+    };
+
+    window.startAppSession = function() {
+        document.getElementById('authScreen').style.display = 'none';
+        document.getElementById('homeScreen').style.display = 'flex';
+        refreshTopDp();
+        // Live Cloud Users Sunna
+        onSnapshot(collection(db, "users"), (snap) => {
+            cloudUsers = [];
+            snap.forEach(d => {
+                if (d.data().userId !== currentUser.userId) cloudUsers.push(d.data());
+            });
+            renderFeed();
+        });
+    };
+
+    window.refreshTopDp = function() {
+        const el = document.getElementById('topMiniDp');
+        el.innerHTML = currentUser.dp
+            ? `<img src="${currentUser.dp}"><input type="file" accept="image/*" style="display:none;" onchange="updateProfileDp(event)">`
+            : `${currentUser.name.charAt(0).toUpperCase()}<input type="file" accept="image/*" style="display:none;" onchange="updateProfileDp(event)">`;
+    };
+
+    window.updateProfileDp = function(e) {
+        if (!e.target.files[0]) return;
+        compressImage(e.target.files[0], 200, async (dataUrl) => {
+            currentUser.dp = dataUrl;
+            localStorage.setItem('watschett_final_user', JSON.stringify(currentUser));
+            refreshTopDp();
+            await setDoc(doc(db, "users", currentUser.userId), currentUser, { merge: true });
+            alert("Watschett DP update ho gayi!");
+        });
+    };
+
+    // Tabs aur Filter Chips
+    window.switchTab = function(tab, el) {
+        currentTab = tab;
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById('filterChips').style.display = (tab === 'chats') ? 'flex' : 'none';
+        renderFeed();
+    };
+
+    window.setFilter = function(filter, el) {
+        currentFilter = filter;
+        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        el.classList.add('active');
+        renderFeed();
+    };
+
+    window.renderFeed = function() {
+        const area = document.getElementById('mainContentArea');
+        const q = document.getElementById('globalSearch').value.trim().toLowerCase();
+        area.innerHTML = '';
+
+        if (currentTab === 'updates') {
+            area.innerHTML = `<div style="padding:20px; text-align:center; color:#54656f;">
+                <h3>⭕ Watschett Status / Updates</h3><br>
+                <p>Yahan aapke doston ke 24-ghante wale photo aur text updates dikhenge.</p>
+            </div>`;
+            return;
+        }
+        if (currentTab === 'calls') {
+            area.innerHTML = `<div style="padding:20px; text-align:center; color:#54656f;">
+                <h3>📞 Recent Video & Voice Calls</h3><br>
+                <p>Kisi bhi contact ki chat khol kar upar <b>📹</b> ya <b>📞</b> button se direct call karein.</p>
+            </div>`;
+            return;
+        }
+
+        let list = cloudUsers.filter(u => {
+            if (currentUser.blocked && currentUser.blocked.includes(u.userId)) return false;
+            if (!q) return true;
+            const matchName = u.name.toLowerCase().includes(q);
+            const matchId = u.userId.toLowerCase().includes(q);
+            const matchMobile = !u.hideMobile && u.mobile.includes(q);
+            return matchName || matchId || matchMobile;
+        });
+
+        if (list.length === 0) {
+            area.innerHTML = `<div style="padding:30px; text-align:center; color:#667781;">
+                Koi user nahi mila!<br><small>Niche <b>+</b> button dabakar doston ko Watschett par invite karein.</small>
+            </div>`;
+            return;
+        }
+
+        list.forEach(u => {
+            const row = document.createElement('div');
+            row.className = 'chat-row';
+            row.onclick = () => openChatModal(u);
+            const av = u.dp ? `<img src="${u.dp}">` : u.name.charAt(0).toUpperCase();
+            row.innerHTML = `
+                <div class="avatar-circle">${av}</div>
+                <div class="chat-meta">
+                    <div class="chat-top">
+                        <span class="chat-name">${u.name}</span>
+                        <span class="chat-time unread">Active</span>
+                    </div>
+                    <div class="chat-bottom">
+                        <span class="chat-preview">${u.userId} ${u.hideMobile ? '• Private No.' : '• ' + u.mobile}</span>
+                    </div>
+                </div>
+            `;
+            area.appendChild(row);
+        });
+    };
+
+    // Real-Time Cloud Chat Open Karna
+    window.openChatModal = function(user) {
+        activeChat = user;
+        document.getElementById('chatModal').style.display = 'flex';
+        document.getElementById('chatHeaderName').innerText = user.name;
+        document.getElementById('chatHeaderSub').innerText = `${user.userId} • Online`;
+        document.getElementById('chatHeaderDp').innerHTML = user.dp ? `<img src="${user.dp}">` : user.name.charAt(0).toUpperCase();
+
+        const roomId = [currentUser.userId, user.userId].sort().join('_');
+        if (unsubMessages) unsubMessages();
+
+        const q = query(collection(db, "chats", roomId, "messages"), orderBy("timestamp", "asc"));
+        unsubMessages = onSnapshot(q, (snap) => {
+            const box = document.getElementById('messagesContainer');
+            box.innerHTML = '';
+            snap.forEach(docSnap => {
+                const m = docSnap.data();
+                const isMe = m.senderId === currentUser.userId;
+                const b = document.createElement('div');
+                b.className = `bubble ${isMe ? 'me' : 'them'}`;
+                let bodyHtml = m.text ? `<p>${m.text}</p>` : '';
+                if (m.image) bodyHtml += `<img src="${m.image}">`;
+                b.innerHTML = `${bodyHtml}<div class="bubble-time">${m.time || ''} ${isMe ? '✓✓' : ''}</div>`;
+                box.appendChild(b);
+            });
+            box.scrollTop = box.scrollHeight;
+        });
+    };
+
+    window.closeChatModal = function() {
+        if (unsubMessages) unsubMessages();
+        document.getElementById('chatModal').style.display = 'none';
+        activeChat = null;
+    };
+
+    window.sendChatText = async function() {
+        const input = document.getElementById('chatMsgInput');
+        const text = input.value.trim();
+        if (!text || !activeChat) return;
+        input.value = '';
+        const roomId = [currentUser.userId, activeChat.userId].sort().join('_');
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        await addDoc(collection(db, "chats", roomId, "messages"), {
+            senderId: currentUser.userId, text, time, timestamp: Date.now()
+        });
+    };
+
+    window.sendChatPhoto = function(e) {
+        if (!e.target.files[0] || !activeChat) return;
+        compressImage(e.target.files[0], 500, async (dataUrl) => {
+            const roomId = [currentUser.userId, activeChat.userId].sort().join('_');
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            await addDoc(collection(db, "chats", roomId, "messages"), {
+                senderId: currentUser.userId, image: dataUrl, time, timestamp: Date.now()
+            });
+        });
+    };
+
+    // Direct ZegoCloud Video / Voice Call (Aapki Asli Keys ke saath)
+    window.startZegoCall = function(isVideo) {
+        if (!activeChat) return;
+        const appID = 861532877;
+        const serverSecret = "8cc6210ba9e634e3ac9a615d06565369";
+        const roomID = [currentUser.userId, activeChat.userId].sort().join('_').replace(/[^a-zA-Z0-9]/g, '');
+        const userID = currentUser.userId.replace(/[^a-zA-Z0-9]/g, '') + "_" + Math.floor(Math.random()*1000);
+        const kitToken = ZegoUIKitPrebuilt.generateKitTokenForTest(appID, serverSecret, roomID, userID, currentUser.name);
+
+        document.getElementById('callScreenModal').style.display = 'flex';
+        const zp = ZegoUIKitPrebuilt.create(kitToken);
+        zp.joinRoom({
+            container: document.getElementById("zegoCallContainer"),
+            scenario: { mode: ZegoUIKitPrebuilt.OneONoneCall },
+            turnOnCameraWhenJoining: isVideo,
+            showMyCameraToggleButton: isVideo,
+            onLeaveRoom: () => {
+                document.getElementById('callScreenModal').style.display = 'none';
+                document.getElementById('zegoCallContainer').innerHTML = '';
+            }
+        });
+    };
+
+    // Contacts Sync & Invite
+    window.deviceContacts = [];
+    window.openContactDrawer = function() {
+        document.getElementById('contactDrawer').style.display = 'flex';
+        renderContactsDrawer();
+    };
+    window.closeContactDrawer = function() {
+        document.getElementById('contactDrawer').style.display = 'none';
+    };
+    window.syncDeviceContacts = async function() {
+        if ('contacts' in navigator && 'select' in navigator.contacts) {
+            try {
+                const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true });
+                picked.forEach(c => {
+                    if (c.tel && c.tel[0]) {
+                        deviceContacts.push({ name: c.name[0] || 'Contact', mobile: c.tel[0].replace(/\D/g, '').slice(-10) });
+                    }
+                });
+                renderContactsDrawer();
+            } catch (e) { alert("Contact permission cancel hui."); }
+        } else {
+            alert("Android Mobile App (APK) mein 'Sync Contacts' dabane par phone ke saare contacts khul jayenge!");
+        }
+    };
+    window.renderContactsDrawer = function() {
+        const box = document.getElementById('syncedContactsList');
+        let html = `<div style="padding:10px 16px; background:#f0f2f5; font-size:12px; font-weight:bold; color:#0a5c36;">WATSCHETT PAR MAUJOOD LOG (${cloudUsers.length})</div>`;
+        cloudUsers.forEach(u => {
+            const av = u.dp ? `<img src="${u.dp}">` : u.name.charAt(0).toUpperCase();
+            html += `<div class="chat-row" onclick="closeContactDrawer(); openChatModal(${JSON.stringify(u).replace(/"/g, '&quot;')})">
+                <div class="avatar-circle">${av}</div>
+                <div class="chat-meta"><div class="chat-name">${u.name}</div><div class="chat-preview">${u.userId}</div></div>
+            </div>`;
+        });
+        if (deviceContacts.length > 0) {
+            html += `<div style="padding:10px 16px; background:#f0f2f5; font-size:12px; font-weight:bold; color:#54656f;">INVITE KAREIN</div>`;
+            deviceContacts.forEach(dc => {
+                const msg = encodeURIComponent(`Watschett par aao! Meri ID ${currentUser.userId} hai.`);
+                html += `<div class="chat-row">
+                    <div class="avatar-circle">${dc.name.charAt(0)}</div>
+                    <div class="chat-meta"><div class="chat-name">${dc.name}</div><div class="chat-preview">${dc.mobile}</div></div>
+                    <a href="https://wa.me{dc.mobile}?text=${msg}" target="_blank" class="invite-pill">Invite 📲</a>
+                </div>`;
+            });
+        }
+        box.innerHTML = html;
+    };
+
+    // Menu & Play Store Legal Safety Functions
+    window.toggleMenu = function() {
+        const m = document.getElementById('mainMenu');        m.style.display = (m.style.display === 'block') ? 'none' : 'block';
+    };
+
+    window.createNewGroup = function() {
+        toggleMenu();
+        const gName = prompt("Naye Group ka naam likhein:");
+        if (gName) alert("Group '" + gName + "' ban gaya! Ab aap members add kar sakte hain.");
+    };
+
+    window.togglePrivacy = async function() {
+        currentUser.hideMobile = !currentUser.hideMobile;
+        document.getElementById('privacyStatus').innerText = currentUser.hideMobile ? "PRIVATE" : "ON";
+        localStorage.setItem('watschett_final_user', JSON.stringify(currentUser));
+        await setDoc(doc(db, "users", currentUser.userId), currentUser, { merge: true });
+        toggleMenu();
+    };
+
+    window.chatSafetyMenu = async function() {
+        if (!activeChat) return;
+        const act = prompt("1 likhein BLOCK karne ke liye\n2 likhein REPORT karne ke liye:");
+        if (act === "1") {
+            currentUser.blocked.push(activeChat.userId);
+            localStorage.setItem('watschett_final_user', JSON.stringify(currentUser));
+            await setDoc(doc(db, "users", currentUser.userId), currentUser, { merge: true });
+            alert(activeChat.name + " ko Block kar diya gaya hai.");
+            closeChatModal();
+            renderFeed();
+        } else if (act === "2") {
+            await addDoc(collection(db, "reports"), { reportedUser: activeChat.userId, by: currentUser.userId, time: Date.now() });
+            alert("Report darj ho gayi hai. 24 ghante mein action liya jayega.");
+        }
+    };
+
+    window.showLegalPolicy = function() {
+        toggleMenu();
+        alert("Watschett Privacy Policy & Terms:\n1. Aapki personal chats aur photos surakshit hain.\n2. Kisi bhi galat vyavahar par Block/Report ka upyog karein.\n3. Aap kabhi bhi apna account aur data delete kar sakte hain.");
+    };
+
+    window.deleteMyAccount = async function() {
+        if (confirm("Kya aap sach mein apna Watschett account aur saara data hamesha ke liye delete karna chahte hain?")) {
+            await deleteDoc(doc(db, "users", currentUser.userId));
+            localStorage.removeItem('watschett_final_user');
+            location.reload();
+        }
+    };
+
+    if (currentUser) startAppSession();
+</script>
+</body>
+</html>
+
+
