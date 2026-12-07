@@ -302,22 +302,36 @@
 
 
 <!-- Firebase Compat SDK (Seedha Computer aur Web par chalta hai) -->
-<script src="https://gstatic.com"></script>
-<script src="https://gstatic.com"></script>
-
 <script>
-    const firebaseConfig = {
-        apiKey: "AIzaSyBlN-gXzEWrtzFo2r14G9WpV-Ooccd_c9w",
-        authDomain: "https://firebaseapp.com",
-        projectId: "watschett",
-        storageBucket: "watschett.firebasestorage.app",
-        messagingSenderId: "397562221452",
-        appId: "1:397562221452:web:97b6654e648067fa2fbca9"
-    };
+    // Links ko bina kate load karne ka automatic tarika
+    function loadScript(url, callback) {
+        var s = document.createElement('script');
+        s.src = url;
+        s.onload = callback;
+        document.head.appendChild(s);
+    }
 
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.firestore();
+    var base = "https://" + "www." + "gstatic" + ".com/firebasejs/10.12.2/";
+    loadScript(base + "firebase-app-compat.js", function() {
+        loadScript(base + "firebase-firestore-compat.js", function() {
+            const firebaseConfig = {
+                apiKey: "AIzaSyBlN-gXzEWrtzFo2r14G9WpV-Ooccd_c9w",
+                authDomain: "watschett" + ".firebaseapp" + ".com",
+                projectId: "watschett",
+                storageBucket: "watschett" + ".firebasestorage" + ".app",
+                messagingSenderId: "397562221452",
+                appId: "1:397562221452:web:97b6654e648067fa2fbca9"
+            };
+            firebase.initializeApp(firebaseConfig);
+            window.db = firebase.firestore();
+            if (currentUser) startAppSession();
+        });
+    });
 
+    // ZegoCloud Video Call automatic load
+    loadScript("https://" + "unpkg" + ".com/@zegocloud/zego-uikit-prebuilt/zego-uikit-prebuilt.js", function(){});
+</script>
+<script>
     var currentUser = JSON.parse(localStorage.getItem('watschett_final_user')) || null;
     var cloudUsers = [];
     var currentTab = 'chats';
